@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#263c4d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Control de Flota | Salva-Mar</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="styles.css?v=20261230">
+</head>
+<body>
+    <header class="topbar">
+        <img class="brand-logo" src="salva-mar-logo.jpg" alt="Logotipo de Salva-Mar S.A.">
+        <div class="topbar__title">
+            <h1>Control de Flota</h1>
+            <p class="subtitle">Salva-Mar S.A. · Registro de operaciones</p>
+        </div>
+
+    </header>
+
+    <main class="app-layout">
+        <aside class="sidebar" aria-label="Navegación principal">
+            <div class="sidebar-heading">MENÚ</div>
+            <nav class="sidebar-nav" aria-label="Apartados">
+                <button class="nav-item is-active" type="button" data-view-target="history" aria-current="page">
+                    <span class="nav-icon" aria-hidden="true">▤</span>
+                    <span>Historial</span>
+                </button>
+                <button class="nav-item nav-item--action" id="openModalBtn" type="button">
+                    <span class="nav-icon" aria-hidden="true">＋</span>
+                    <span>Registrar movimiento</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="drivers">
+                    <span class="nav-icon" aria-hidden="true">♙</span>
+                    <span>Choferes</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="trucks">
+                    <span class="nav-icon" aria-hidden="true">▰</span>
+                    <span>Camiones</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="routes">
+                    <span class="nav-icon" aria-hidden="true">⌁</span>
+                    <span>Rutas</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="data">
+                    <span class="nav-icon" aria-hidden="true">⇩</span>
+                    <span>Datos</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="damages">
+                    <span class="nav-icon" aria-hidden="true">⚠</span>
+                    <span>Daños e incidencias</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="weekly">
+                    <span class="nav-icon" aria-hidden="true">▦</span>
+                    <span>Informes semanales</span>
+                </button>
+                <button class="nav-item" type="button" data-view-target="reports">
+                    <span class="nav-icon" aria-hidden="true">▥</span>
+                    <span>Generar reportes</span>
+                </button>
+                <button class="nav-item" id="focusSearchBtn" type="button">
+                    <span class="nav-icon" aria-hidden="true">⌕</span>
+                    <span>Buscar movimientos</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="theme-btn" id="themeToggle" type="button" aria-label="Cambiar tema">
+                    🌙 Modo Oscuro
+                </button>
+            </div>
+        </aside>
+
+        <div class="app-shell">
+        <section class="panel panel--summary view-panel" data-view="history" aria-label="Resumen general">
+            <div class="stats-grid">
+                <article class="card">
+                    <div class="card-title">Camiones registrados</div>
+                    <div class="card-value" id="statTotal">0</div>
+                    <div class="card-note">Vehículos en el historial</div>
+                </article>
+
+                <article class="card">
+                    <div class="card-title">En ruta</div>
+                    <div class="card-value" id="statOut">0</div>
+                    <div class="card-note">Salidas registradas</div>
+                </article>
+
+                <article class="card">
+                    <div class="card-title">En predio</div>
+                    <div class="card-value" id="statIn">0</div>
+                    <div class="card-note">Entradas registradas</div>
+                </article>
+
+                <article class="card">
+                    <div class="card-title">Daños</div>
+                    <div class="card-value" id="statDamages">0</div>
+                    <div class="card-note">Incidentes reportados</div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel panel--drivers view-panel" data-view="drivers" aria-labelledby="driverHeading" hidden>
+            <div class="driver-tabs" role="tablist" aria-label="Directorios de personas">
+                <button type="button" class="driver-tab is-active" data-driver-tab="drivers" role="tab" aria-selected="true">Choferes</button>
+                <button type="button" class="driver-tab" data-driver-tab="responsibles" role="tab" aria-selected="false">Personal de planta / Otro</button>
+            </div>
+
+            <div id="driverDirectoryPanel" data-driver-panel="drivers">
+            <div class="actions-bar">
+                <h2 id="driverHeading">Directorio de choferes</h2>
+                <div class="toolbar">
+                    <input
+                        class="search"
+                        id="driverSearchInput"
+                        type="search"
+                        placeholder="Buscar chofer o cédula…"
+                        aria-label="Buscar choferes"
+                    >
+                    <button class="btn-primary" id="addDriverBtn" type="button">＋ Agregar chofer</button>
+                </div>
+            </div>
+
+            <p class="privacy-note">Los datos personales y las imágenes se guardan en este navegador. No se cifran ni se comparten automáticamente.</p>
+            <div class="driver-list" id="driverList" aria-live="polite"></div>
+            </div>
+
+            <div id="responsibleDirectoryPanel" data-driver-panel="responsibles" hidden>
+                <div class="actions-bar">
+                    <h2>Personal de planta / Otro</h2>
+                    <div class="toolbar">
+                        <input
+                            class="search"
+                            id="responsibleSearchInput"
+                            type="search"
+                            placeholder="Buscar persona…"
+                            aria-label="Buscar personal de planta u otros responsables"
+                        >
+                        <button class="btn-primary" id="addResponsibleBtn" type="button">＋ Agregar persona</button>
+                    </div>
+                </div>
+                <p class="privacy-note">Las personas agregadas aquí aparecen al registrar daños e incidencias.</p>
+                <div class="responsible-list" id="responsibleList" aria-live="polite"></div>
+            </div>
+        </section>
+
+        <section class="panel panel--trucks view-panel" data-view="trucks" aria-labelledby="truckHeading" hidden>
+            <div class="actions-bar">
+                <h2 id="truckHeading">Directorio de camiones</h2>
+                <div class="toolbar">
+                    <input
+                        class="search"
+                        id="truckSearchInput"
+                        type="search"
+                        placeholder="Buscar placa o alias…"
+                        aria-label="Buscar camiones"
+                    >
+                    <button class="btn-primary" id="addTruckBtn" type="button">＋ Agregar camión</button>
+                </div>
+            </div>
+            <div class="truck-list" id="truckList" aria-live="polite"></div>
+        </section>
+
+        <section class="panel panel--routes view-panel" data-view="routes" aria-labelledby="routeHeading" hidden>
+            <div class="actions-bar">
+                <h2 id="routeHeading">Directorio de rutas</h2>
+                <div class="toolbar">
+                    <input
+                        class="search"
+                        id="routeSearchInput"
+                        type="search"
+                        placeholder="Buscar ruta…"
+                        aria-label="Buscar rutas"
+                    >
+                </div>
+            </div>
+
+            <form id="routeForm" class="route-form">
+                <input type="hidden" id="originalRouteName" name="originalRouteName">
+                <div class="form-group">
+                    <label for="routeName">Nombre de la ruta</label>
+                    <input type="text" id="routeName" name="routeName" maxlength="120" placeholder="Ej.: Ruta nueva" required>
+                </div>
+                <p class="form-message" id="routeFormMessage" role="alert" hidden></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelRouteEdit" hidden>Cancelar edición</button>
+                    <button type="submit" class="btn-primary" id="saveRouteBtn">Agregar ruta</button>
+                </div>
+            </form>
+
+            <div class="route-list" id="routeList" aria-live="polite"></div>
+        </section>
+
+        <section class="panel panel--data view-panel" data-view="data" aria-labelledby="dataHeading" hidden>
+            <div class="actions-bar">
+                <h2 id="dataHeading">Copia de seguridad</h2>
+            </div>
+
+            <div class="data-management">
+                <p>Guarda una copia de los camiones, choferes, rutas, movimientos, daños e informes antes de cambiar de navegador o dispositivo.</p>
+                <div class="data-actions">
+                    <button type="button" class="btn-primary" id="exportDataBtn">Exportar copia</button>
+                    <button type="button" class="btn-secondary" id="importDataBtn">Restaurar copia</button>
+                    <input type="file" id="importDataInput" accept=".json,application/json" hidden>
+                </div>
+                <p class="form-message data-status" id="dataStatus" role="status" hidden></p>
+            </div>
+        </section>
+
+        <section class="panel panel--history view-panel" data-view="history" aria-labelledby="historyHeading">
+            <div class="actions-bar">
+                <h2 id="historyHeading">Historial de movimientos</h2>
+
+                <div class="toolbar">
+                    <input
+                        class="search"
+                        id="searchInput"
+                        type="search"
+                        placeholder="Buscar placa o chofer…"
+                        aria-label="Buscar en el historial"
+                    >
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Placa / Camión</th>
+                            <th>Chofer</th>
+                            <th>Evento</th>
+                            <th>Estado</th>
+                            <th>Fecha y hora</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+
+                <div class="empty-state" id="emptyState" hidden>
+                    No hay movimientos que coincidan con la búsqueda.
+                </div>
+            </div>
+        </section>
+
+        <section class="panel panel--damages view-panel" data-view="damages" aria-labelledby="damageHistoryHeading" hidden>
+            <div class="actions-bar">
+                <h2 id="damageHistoryHeading">Daños e incidencias</h2>
+            </div>
+
+            <form id="damageRecordForm" class="damage-record-form">
+                <h3>Registrar daño o incidente</h3>
+                <div class="report-grid">
+                    <div class="form-group">
+                        <label for="damageRecordTruck">Camión</label>
+                        <select id="damageRecordTruck" name="truckId" required></select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="damageRecordDate">Fecha y hora</label>
+                        <input type="datetime-local" id="damageRecordDate" name="date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="damageRecordLocation">Lugar / destino (opcional)</label>
+                        <input type="text" id="damageRecordLocation" name="location" maxlength="120" placeholder="Ej.: Ruta a San José">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="damageRecordResponsible">Quién provocó el daño</label>
+                        <select id="damageRecordResponsible" name="responsibleType" required>
+                            <option value="" selected>Selecciona una opción</option>
+                            <option value="driver">Chofer registrado</option>
+                            <option value="plant">Personal de planta</option>
+                            <option value="other">Otra persona</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="damageDriverGroup" hidden>
+                        <label for="damageRecordDriver">Chofer responsable</label>
+                        <select id="damageRecordDriver" name="driverId"></select>
+                    </div>
+
+                    <div class="form-group" id="damageResponsibleNameGroup" hidden>
+                        <label for="damageRecordResponsibleName">Persona responsable</label>
+                        <select id="damageRecordResponsibleName" name="responsibleId"></select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="damageRecordZone">Zona exacta del daño</label>
+                        <input type="text" id="damageRecordZone" name="zone" maxlength="120" placeholder="Ej.: Esquina trasera derecha" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="damageRecordStatus">Estado inicial</label>
+                        <select id="damageRecordStatus" name="status" required>
+                            <option value="pending" selected>Pendiente de reparación</option>
+                            <option value="repaired">Reparado</option>
+                            <option value="not-repaired">No reparado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="damageRecordDescription">Descripción del daño o incidente</label>
+                    <textarea id="damageRecordDescription" name="description" rows="3" maxlength="1000" placeholder="Describe qué ocurrió y qué daño se observó" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="damageRecordImages">Fotos del daño (opcional)</label>
+                    <input class="file-input" type="file" id="damageRecordImages" name="images" accept="image/*" capture="environment" multiple>
+                    <small class="form-hint">Puedes tomar fotos con la cámara o elegir varias imágenes de hasta 8 MB cada una.</small>
+                    <div class="movement-images" id="damageRecordImagePreviews"></div>
+                </div>
+
+                <p class="form-message" id="damageRecordFormMessage" role="alert" hidden></p>
+                <div class="modal-actions">
+                    <button type="reset" class="btn-secondary">Limpiar</button>
+                    <button type="submit" class="btn-primary">Guardar incidente</button>
+                </div>
+            </form>
+
+            <div class="actions-bar damage-history-toolbar">
+                <h3>Historial de daños e incidentes</h3>
+                <div class="damage-history-filters">
+                    <select id="damageTruckFilter" aria-label="Filtrar daños por camión">
+                        <option value="">Todos los camiones</option>
+                    </select>
+                    <input class="search" id="damageHistorySearch" type="search" placeholder="Buscar por camión, zona o descripción…" aria-label="Buscar daños e incidentes">
+                </div>
+            </div>
+            <div id="damageHistory" class="damage-list"></div>
+        </section>
+
+        <section class="panel panel--weekly view-panel" data-view="weekly" aria-labelledby="weeklyReportTitle" hidden>
+            <div class="actions-bar">
+                <h2 id="weeklyReportTitle">Informes semanales</h2>
+            </div>
+
+            <form id="weeklyReportForm" class="weekly-form">
+                <input type="hidden" id="reportId">
+
+                <div class="report-grid">
+                    <div class="form-group">
+                        <label for="reportTruck">Vehículo</label>
+                        <select id="reportTruck" name="reportTruck" required></select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportRoute">Ruta</label>
+                        <input id="reportRoute" name="route" type="text" placeholder="Ej.: Panamá" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportDriver">Chofer</label>
+                        <input id="reportDriver" name="driver" type="text" placeholder="Ej.: Gonzalo" required>
+                    </div>
+
+                    <div class="form-group">º
+                        <label for="reportSalida">Salida</label>
+                        <input id="reportSalida" name="salida" type="datetime-local" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportEntrada">Entrada</label>
+                        <input id="reportEntrada" name="entrada" type="datetime-local" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportHorometro">Tiempo de recorrido</label>
+                        <input id="reportHorometro" name="horometro" type="time" step="60" placeholder="Ej.: 08:30">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportDistancia">Distancia recorrida</label>
+                        <input id="reportDistancia" name="distancia" type="number" step="0.01" min="0" placeholder="Ej.: 500">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportMaxVelocidad">Velocidad máxima (Km/h)</label>
+                        <input id="reportMaxVelocidad" name="maxVelocidad" type="number" step="0.1" min="0" placeholder="Ej.: 93.4">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportExcesosVelocidad">Excesos de velocidad &gt; 90 Km/h</label>
+                        <input id="reportExcesosVelocidad" name="excesosVelocidad" type="number" min="0" placeholder="Ej.: 8">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportFrenadaFuerte">Frenada fuerte</label>
+                        <input id="reportFrenadaFuerte" name="frenadaFuerte" type="number" min="0" placeholder="Ej.: 13">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportAceleracionFuerte">Aceleración fuerte</label>
+                        <input id="reportAceleracionFuerte" name="aceleracionFuerte" type="number" min="0" placeholder="Ej.: 0">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="reportDamageNotes">Daños / observaciones</label>
+                    <textarea id="reportDamageNotes" name="damageNotes" rows="3" placeholder="Describir daños, fallas o novedades"></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="reset" class="btn-secondary">Limpiar</button>
+                    <button type="submit" class="btn-primary">Guardar informe</button>
+                </div>
+            </form>
+
+            <div class="movement-week-panel" id="movementWeekPanel">
+                <div class="movement-week-header">
+                    <h3>Movimientos de la semana</h3>
+                    <span id="movementWeekLabel">Selecciona un vehículo</span>
+                </div>
+                <div class="movement-week-list" id="movementWeekList"></div>
+            </div>
+
+            <div class="weekly-list" id="weeklyReportList"></div>
+        </section>
+
+        <section class="panel panel--reports view-panel" data-view="reports" aria-labelledby="reportGeneratorTitle" hidden>
+            <div class="actions-bar">
+                <h2 id="reportGeneratorTitle">Generación de reportes</h2>
+            </div>
+
+            <form id="reportGeneratorForm">
+                <div class="report-grid">
+                    <div class="form-group">
+                        <label for="reportRangeType">Tipo de reporte</label>
+                        <select id="reportRangeType" name="reportRangeType">
+                            <option value="weekly">Semanal</option>
+                            <option value="monthly">Mensual</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportStart">Fecha inicio</label>
+                        <input id="reportStart" name="reportStart" type="date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reportEnd">Fecha fin</label>
+                        <input id="reportEnd" name="reportEnd" type="date" required>
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="reset" class="btn-secondary">Limpiar</button>
+                    <button type="submit" class="btn-primary">Generar reporte</button>
+                    <button type="button" id="exportReportBtn" class="btn-secondary" hidden>Exportar CSV</button>
+                </div>
+            </form>
+
+            <div id="reportSummary" class="report-summary"></div>
+            <div id="generatedReport" class="generated-report"></div>
+        </section>
+        </div>
+    </main>
+
+    <footer class="footer">Salva-Mar · Registro de operaciones de flota</footer>
+
+    <dialog id="fleetDialog" aria-labelledby="dialogTitle">
+        <div class="modal">
+            <h3 id="dialogTitle">Nuevo registro de vehículo</h3>
+
+            <form id="fleetForm">
+                <input type="hidden" id="editRecordId" name="editRecordId">
+
+                <div class="form-group">
+                    <label for="truck">Camión / Placa</label>
+                    <select id="truck" name="truck" required></select>
+                </div>
+
+                <div class="form-group">
+                    <label for="driver">Chofer responsable</label>
+                    <select id="driver" name="driver" required></select>
+                </div>
+                <p class="form-hint">Administra los camiones y choferes desde sus directorios antes de registrar un movimiento.</p>
+
+                <div class="form-group">
+                    <label for="destination">Destino / Ruta</label>
+                    <select id="destination" name="destination" required></select>
+                </div>
+
+                <div class="form-group" id="customDestinationGroup" hidden>
+                    <label for="customDestination">Otra ruta</label>
+                    <input type="text" id="customDestination" name="customDestination" maxlength="120" placeholder="Escribe una ruta que no esté en la lista">
+                </div>
+
+                <div class="form-group">
+                    <label for="departureDate">Fecha y hora de salida</label>
+                    <input type="datetime-local" id="departureDate" name="departureDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="movementEntryDate">Fecha y hora de entrada (opcional)</label>
+                    <input type="datetime-local" id="movementEntryDate" name="entryDate">
+                </div>
+
+                <div class="form-group">
+                    <label for="condition">Novedades / daños / estado</label>
+                    <textarea id="condition" name="condition" rows="3" maxlength="500" placeholder="Sin novedades o detallar raspaduras y golpes"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="damageImage">Adjuntar imagen del daño</label>
+                    <input class="file-input" type="file" id="damageImage" name="damageImage" accept="image/*" multiple>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="closeModalBtn">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar registro</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="recordDetailDialog" aria-labelledby="recordDetailTitle">
+        <div class="modal detail-modal">
+            <div id="recordDetailContent"></div>
+        </div>
+    </dialog>
+
+    <dialog id="driverDialog" aria-labelledby="driverDialogTitle">
+        <div class="modal driver-modal">
+            <h3 id="driverDialogTitle">Nuevo chofer</h3>
+            <form id="driverForm">
+                <input type="hidden" id="driverRecordId" name="driverRecordId">
+
+                <div class="form-group">
+                    <label for="driverFullName">Nombre completo</label>
+                    <input type="text" id="driverFullName" name="fullName" maxlength="120" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="driverCedula">Cédula (opcional)</label>
+                    <input type="text" id="driverCedula" name="cedula" maxlength="40">
+                </div>
+
+                <div class="form-group">
+                    <label for="driverLicenseNumber">Número de licencia (opcional)</label>
+                    <input type="text" id="driverLicenseNumber" name="licenseNumber" maxlength="40">
+                </div>
+
+                <div class="form-group">
+                    <label for="driverPhone">Teléfono (opcional)</label>
+                    <input type="tel" id="driverPhone" name="phone" maxlength="40">
+                </div>
+
+                <div class="driver-document-previews" id="driverDocumentPreviews"></div>
+
+                <div class="form-group">
+                    <label for="driverIdPhoto">Foto de la cédula</label>
+                    <input class="file-input" type="file" id="driverIdPhoto" name="idPhoto" accept="image/*">
+                </div>
+
+                <div class="form-group">
+                    <label for="driverLicensePhoto">Foto de la licencia</label>
+                    <input class="file-input" type="file" id="driverLicensePhoto" name="licensePhoto" accept="image/*">
+                </div>
+
+                <p class="form-message" id="driverFormMessage" role="alert" hidden></p>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelDriverBtn">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar chofer</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="responsibleDialog" aria-labelledby="responsibleDialogTitle">
+        <div class="modal">
+            <h3 id="responsibleDialogTitle">Nueva persona responsable</h3>
+            <form id="responsibleForm">
+                <input type="hidden" id="responsibleRecordId" name="responsibleRecordId">
+                <div class="form-group">
+                    <label for="responsibleType">Tipo</label>
+                    <select id="responsibleType" name="type" required>
+                        <option value="plant">Personal de planta</option>
+                        <option value="other">Otro</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="responsibleName">Nombre completo</label>
+                    <input type="text" id="responsibleName" name="name" maxlength="120" required>
+                </div>
+                <p class="form-message" id="responsibleFormMessage" role="alert" hidden></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelResponsibleBtn">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar persona</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="truckDialog" aria-labelledby="truckDialogTitle">
+        <div class="modal truck-modal">
+            <h3 id="truckDialogTitle">Nuevo camión</h3>
+            <form id="truckForm">
+                <input type="hidden" id="truckRecordId" name="truckRecordId">
+
+                <fieldset class="truck-form-section">
+                    <legend>Identificación</legend>
+                    <div class="truck-form-grid truck-form-grid--identity">
+                        <div class="form-group">
+                            <label for="truckPlate">Placa</label>
+                            <input type="text" id="truckPlate" name="plate" maxlength="40" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckAlias">Alias / nombre del camión</label>
+                            <input type="text" id="truckAlias" name="alias" maxlength="80" required>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="truck-form-section">
+                    <legend>Especificaciones del camión</legend>
+                    <div class="truck-form-grid">
+                        <div class="form-group">
+                            <label for="truckWeight">Peso (kg)</label>
+                            <input type="number" id="truckWeight" name="weightKg" min="0" step="0.01" placeholder="Ej.: 8500">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckCapacity">Capacidad de carga (kg)</label>
+                            <input type="number" id="truckCapacity" name="capacityKg" min="0" step="0.01" placeholder="Ej.: 12000">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckLength">Largo (m)</label>
+                            <input type="number" id="truckLength" name="lengthM" min="0" step="0.01" placeholder="Ej.: 8.50">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckWidth">Ancho (m)</label>
+                            <input type="number" id="truckWidth" name="widthM" min="0" step="0.01" placeholder="Ej.: 2.50">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckHeight">Alto (m)</label>
+                            <input type="number" id="truckHeight" name="heightM" min="0" step="0.01" placeholder="Ej.: 3.80">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="truck-form-section">
+                    <legend>Control del vehículo</legend>
+                    <div class="truck-form-grid truck-form-grid--identity">
+                        <div class="form-group">
+                            <label for="truckMileage">Kilometraje actual (km)</label>
+                            <input type="number" id="truckMileage" name="mileageKm" min="0" step="1" placeholder="Actualízalo al editar">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="truckAcquisitionYear">Año de adquisición</label>
+                            <input type="number" id="truckAcquisitionYear" name="acquisitionYear" min="1900" max="2100" step="1" placeholder="Ej.: 2022">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="truck-form-section">
+                    <legend>Imagen del camión</legend>
+                    <div class="driver-document-previews" id="truckPhotoPreview"></div>
+                    <div class="form-group">
+                        <label for="truckPhoto">Foto para la tarjeta</label>
+                        <input class="file-input" type="file" id="truckPhoto" name="photo" accept="image/*">
+                    </div>
+                </fieldset>
+
+                <p class="form-message" id="truckFormMessage" role="alert" hidden></p>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelTruckBtn">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar camión</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="lightboxDialog" aria-label="Vista ampliada">
+        <div class="lightbox-wrap">
+            <button type="button" class="lightbox-close" id="closeLightboxBtn" aria-label="Cerrar vista ampliada">✕</button>
+            <img id="lightboxImage" src="" alt="Imagen ampliada">
+        </div>
+    </dialog>
+
+    <script src="script.js?v=20261230"></script>
+</body>
+</html>
