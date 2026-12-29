@@ -464,7 +464,7 @@
 
     <dialog id="fleetDialog" aria-labelledby="dialogTitle">
         <div class="modal">
-            <h3 id="dialogTitle">Nuevo registro de vehículo</h3>
+            <h3 id="dialogTitle">Registrar movimiento</h3>
 
             <form id="fleetForm">
                 <input type="hidden" id="editRecordId" name="editRecordId">
@@ -501,18 +501,29 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="condition">Novedades / daños / estado</label>
-                    <textarea id="condition" name="condition" rows="3" maxlength="500" placeholder="Sin novedades o detallar raspaduras y golpes"></textarea>
+                    <label for="condition">Novedades del movimiento</label>
+                    <textarea id="condition" name="condition" rows="3" maxlength="500" placeholder="Sin novedades o describe cualquier observación"></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label for="damageImage">Adjuntar imagen del daño</label>
-                    <input class="file-input" type="file" id="damageImage" name="damageImage" accept="image/*" multiple>
+                    <label for="vehicleConditionImages">Fotos del estado del vehículo al salir (opcional)</label>
+                    <input class="file-input" type="file" id="vehicleConditionImages" name="vehicleConditionImages" accept="image/*" capture="environment" multiple>
+                    <small class="form-hint">Puedes adjuntar varias fotos generales del vehículo.</small>
+                    <div class="movement-images" id="vehicleConditionImagePreviews"></div>
                 </div>
+
+                <div class="form-group">
+                    <label for="damageImages">Fotos de daños al salir (opcional)</label>
+                    <input class="file-input" type="file" id="damageImages" name="damageImages" accept="image/*" capture="environment" multiple>
+                    <small class="form-hint">Adjunta aquí únicamente fotos de daños o incidentes observados.</small>
+                    <div class="movement-images" id="damageImagePreviews"></div>
+                </div>
+                <p class="form-message" id="movementImageMessage" role="alert" hidden></p>
+                <small class="form-hint">Las fotos quedan organizadas con el movimiento y en la copia exportada; desde el navegador no se guardan en carpetas de GitHub.</small>
 
                 <div class="modal-actions">
                     <button type="button" class="btn-secondary" id="closeModalBtn">Cancelar</button>
-                    <button type="submit" class="btn-primary">Guardar registro</button>
+                    <button type="submit" class="btn-primary">Registrar movimiento</button>
                 </div>
             </form>
         </div>
@@ -689,6 +700,6 @@
         </div>
     </dialog>
 
-    <script src="script.js?v=20261230"></script>
+    <script src="script.js?v=20261229-1"></script>
 </body>
 </html>
