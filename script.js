@@ -37,7 +37,11 @@ const dialog = document.getElementById('fleetDialog');
 const form = document.getElementById('fleetForm');
 const departureDateInput = document.getElementById('departureDate');
 const movementEntryDateInput = document.getElementById('movementEntryDate');
-const damageImageInput = document.getElementById('damageImage');
+const vehicleConditionImagesInput = document.getElementById('vehicleConditionImages');
+const damageImagesInput = document.getElementById('damageImages');
+const vehicleConditionImagePreviews = document.getElementById('vehicleConditionImagePreviews');
+const damageImagePreviews = document.getElementById('damageImagePreviews');
+const movementImageMessage = document.getElementById('movementImageMessage');
 const damageHistory = document.getElementById('damageHistory');
 const damageRecordForm = document.getElementById('damageRecordForm');
 const damageRecordTruckSelect = document.getElementById('damageRecordTruck');
@@ -822,10 +826,59 @@ function toDateTimeLocalValue(timestamp) {
 }
 
 function getImagesForRecord(record) {
-    const list = Array.isArray(record.images) ? [...record.images] : [];
+    return [...new Set([
+        ...getVehicleConditionImages(record),
+        ...getDamageImagesForRecord(record)
+    ])];
+}
+
+function getVehicleConditionImages(record) {
+    return Array.isArray(record.vehicleConditionImages) ? [...record.vehicleConditionImages] : [];
+}
+
+function getDamageImagesForRecord(record) {
+    const list = Array.isArray(record.damageImages) ? [...record.damageImages] : [];
+    const legacyImages = Array.isArray(record.images) ? record.images : [];
     const legacyImage = record.image || '';
-    if (legacyImage && !list.includes(legacyImage)) list.unshift(legacyImage);
-    return list;
+    return [...new Set([...list, ...legacyImages, ...(legacyImage ? [legacyImage] : [])])];
+}
+
+vehicleConditionImagesInput.addEventListener('change', () => {
+    renderMovementImagePreviews(
+        vehicleConditionImagesInput,
+        vehicleConditionImagePreviews,
+        'estado del vehículo'
+    );
+});
+damageImagesInput.addEventListener('change', () => {
+    renderMovementImagePreviews(damageImagesInput, damageImagePreviews, 'daños');
+});
+
+async function renderMovementImagePreviews(input, container, categoryLabel) {
+    container.replaceChildren();
+    movementImageMessage.hidden = true;
+    movementImageMessage.textContent = '';
+
+    for (const file of Array.from(input.files || [])) {
+        if (file.size > 8 * 1024 * 1024) {
+            movementImageMessage.textContent = `Cada foto de ${categoryLabel} debe pesar menos de 8 MB.`;
+            movementImageMessage.hidden = false;
+            continue;
+        }
+
+        try {
+            const imageUrl = await readFileAsDataURL(file);
+            const image = document.createElement('img');
+            image.src = imageUrl;
+            image.alt = `Vista previa: ${file.name}`;
+            image.addEventListener('click', () => openLightbox(imageUrl, image.alt));
+            container.appendChild(image);
+        } catch (error) {
+            console.error(`No se pudo mostrar una foto de ${categoryLabel}.`, error);
+            movementImageMessage.textContent = 'No se pudo leer una de las fotos seleccionadas.';
+            movementImageMessage.hidden = false;
+        }
+    }
 }
 
 function openLightbox(src, alt = 'Imagen ampliada') {
@@ -1001,7 +1054,7 @@ function renderDamageHistory() {
             const description = [record.condition, record.entryCondition]
                 .filter((value, index, values) => value && values.indexOf(value) === index)
                 .join(' · ');
-            const images = getImagesForRecord(record);
+            const images = getDamageImagesForRecord(record);
             if (!hasDamage(record.condition) && !hasDamage(record.entryCondition) && !images.length) return null;
             return {
                 id: record.id,
@@ -1793,7 +1846,7 @@ function render() {
     document.getElementById('statDamages').textContent = damageRecords.length + records.filter(record =>
         hasDamage(record.condition) ||
         hasDamage(record.entryCondition) ||
-        getImagesForRecord(record).length > 0
+        getDamageImagesForRecord(record).length > 0
     ).length;
 
     renderDamageHistory();
@@ -2187,11 +2240,15 @@ document.getElementById('openModalBtn').addEventListener('click', () => {
     showView('history');
     form.reset();
     document.getElementById('editRecordId').value = '';
+    vehicleConditionImagePreviews.replaceChildren();
+    damageImagePreviews.replaceChildren();
+    movementImageMessage.hidden = true;
+    movementImageMessage.textContent = '';
     syncMovementOptions();
     syncDestinationOptions();
     document.getElementById('departureDate').value = toDateTimeLocalValue(Date.now());
-    document.getElementById('dialogTitle').textContent = 'Nuevo registro de vehículo';
-    form.querySelector('button[type="submit"]').textContent = 'Guardar registro';
+    document.getElementById('dialogTitle').textContent = 'Registrar movimiento';
+    form.querySelector('button[type="submit"]').textContent = 'Registrar movimiento';
     openDialog();
 });
 document.getElementById('closeModalBtn').addEventListener('click', closeDialog);
@@ -2219,13 +2276,18 @@ if (recordDetailDialog) {
 }
 
 function openRecordDetail(record) {
-    const images = getImagesForRecord(record);
+    const vehicleImages = getVehicleConditionImages(record);
+    const damageImages = getDamageImagesForRecord(record);
     const canCloseEntry = record.event === 'Salida' && !record.entryDate;
 
-    const imagesMarkup = images.length
-        ? `<div class="detail-images">${images.map(img => `
-            <img src="${img}" alt="Detalle de ${record.truck}" data-zoom="${img}">
+    const renderImageGroup = (title, images) => images.length
+        ? `<h4>${title}</h4><div class="detail-images">${images.map(img => `
+            <img src="${img}" alt="${title}: ${record.truck}" data-zoom="${img}">
           `).join('')}</div>`
+        : '';
+    const imagesMarkup = vehicleImages.length || damageImages.length
+        ? `${renderImageGroup('Estado del vehículo al salir', vehicleImages)}
+           ${renderImageGroup('Daños e incidentes', damageImages)}`
         : '<div class="empty-state">Sin imágenes asociadas.</div>';
 
     const entryForm = canCloseEntry
@@ -2276,7 +2338,7 @@ function openRecordDetail(record) {
             </div>
 
             <div class="modal-actions">
-                <button type="button" class="btn-secondary" id="editRecordBtn">Editar registro</button>
+                <button type="button" class="btn-secondary" id="editRecordBtn">Editar movimiento</button>
             </div>
 
             <div class="detail-meta">
@@ -2289,7 +2351,7 @@ function openRecordDetail(record) {
             ${entryForm}
 
             <div class="detail-box">
-                <h4>Imágenes</h4>
+                <h4>Fotos del movimiento</h4>
                 ${imagesMarkup}
             </div>
         </div>
@@ -2299,6 +2361,11 @@ function openRecordDetail(record) {
     if (closeBtn) closeBtn.addEventListener('click', closeDetailDialog);
 
     document.getElementById('editRecordBtn').addEventListener('click', () => {
+        form.reset();
+        vehicleConditionImagePreviews.replaceChildren();
+        damageImagePreviews.replaceChildren();
+        movementImageMessage.hidden = true;
+        movementImageMessage.textContent = '';
         document.getElementById('editRecordId').value = record.id;
         syncMovementOptions(record);
         syncDestinationOptions(record.destination || '');
@@ -2307,8 +2374,7 @@ function openRecordDetail(record) {
             ? toDateTimeLocalValue(record.entryDate)
             : '';
         document.getElementById('condition').value = record.condition || '';
-        damageImageInput.value = '';
-        document.getElementById('dialogTitle').textContent = 'Editar registro de vehículo';
+        document.getElementById('dialogTitle').textContent = 'Editar movimiento';
         form.querySelector('button[type="submit"]').textContent = 'Guardar cambios';
         closeDetailDialog();
         openDialog();
@@ -2371,10 +2437,10 @@ function openRecordDetail(record) {
             }
 
             try {
-                const images = getImagesForRecord(current);
+                const damageImages = getDamageImagesForRecord(current);
                 for (const file of files) {
                     const imageUrl = await readFileAsDataURL(file);
-                    if (imageUrl) images.push(imageUrl);
+                    if (imageUrl) damageImages.push(imageUrl);
                 }
 
                 const updatedRecord = {
@@ -2383,7 +2449,9 @@ function openRecordDetail(record) {
                     entryDate: entryTimestamp,
                     entryCondition: entryCondition || current.condition || 'Sin novedades',
                     condition: entryCondition || current.condition || 'Sin novedades',
-                    images
+                    damageImages,
+                    images: [],
+                    image: ''
                 };
                 const updatedRecords = records.map(record =>
                     record.id === recordId ? updatedRecord : record
@@ -2455,7 +2523,17 @@ form.addEventListener('submit', async (event) => {
         return;
     }
 
-    const files = Array.from(damageImageInput.files || []);
+    const vehicleConditionFiles = Array.from(vehicleConditionImagesInput.files || []);
+    const damageFiles = Array.from(damageImagesInput.files || []);
+    const files = [...vehicleConditionFiles, ...damageFiles];
+    movementImageMessage.hidden = true;
+    movementImageMessage.textContent = '';
+    if (files.some(file => file.size > 8 * 1024 * 1024)) {
+        movementImageMessage.textContent = 'Cada foto debe pesar menos de 8 MB.';
+        movementImageMessage.hidden = false;
+        return;
+    }
+
     const editRecordId = Number(data.get('editRecordId'));
     const recordToEdit = editRecordId ? records.find(record => record.id === editRecordId) : null;
     const truckValue = data.get('truck').toString();
@@ -2478,15 +2556,27 @@ form.addEventListener('submit', async (event) => {
         customDestinationInput.reportValidity();
         return;
     }
-    let images = recordToEdit ? getImagesForRecord(recordToEdit) : [];
+    const vehicleConditionImages = recordToEdit
+        ? getVehicleConditionImages(recordToEdit)
+        : [];
+    const damageImages = recordToEdit
+        ? getDamageImagesForRecord(recordToEdit)
+        : [];
 
-    for (const file of files) {
-        try {
-            const url = await readFileAsDataURL(file);
-            if (url) images.push(url);
-        } catch (error) {
-            console.error(error);
+    try {
+        for (const file of vehicleConditionFiles) {
+            const imageUrl = await readFileAsDataURL(file);
+            if (imageUrl) vehicleConditionImages.push(imageUrl);
         }
+        for (const file of damageFiles) {
+            const imageUrl = await readFileAsDataURL(file);
+            if (imageUrl) damageImages.push(imageUrl);
+        }
+    } catch (error) {
+        console.error('No se pudieron procesar las fotos del movimiento.', error);
+        movementImageMessage.textContent = 'No se pudieron procesar las fotos. Inténtalo de nuevo.';
+        movementImageMessage.hidden = false;
+        return;
     }
 
     const recordData = {
@@ -2502,7 +2592,10 @@ form.addEventListener('submit', async (event) => {
         entryDate,
         entryCondition: entryDate ? condition : (recordToEdit ? recordToEdit.entryCondition || '' : ''),
         condition,
-        images,
+        vehicleConditionImages,
+        damageImages,
+        images: [],
+        image: '',
     };
 
     if (editRecordId && !recordToEdit) {

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'salva-mar-v3';
+const CACHE_NAME = 'salva-mar-v4';
 const APP_ASSETS = [
     './',
     './index.html',
     './styles.css?v=20261230',
-    './script.js?v=20261230',
+    './script.js?v=20261229-1',
     './salva-mar-logo.jpg',
     './icon-192.jpg',
     './icon-512.jpg',
