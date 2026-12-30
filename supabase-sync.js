@@ -35,11 +35,16 @@
         setStatus('Conectando con Supabase...');
 
         try {
-            const { data, error } = await client
+            setStatus('Comprobando datos sincronizados...');
+            const timeoutPromise = new Promise((_, reject) => {
+                setTimeout(() => reject(new Error('La conexión tardó demasiado.')), 15000);
+            });
+            const queryPromise = client
                 .from('app_data')
                 .select('payload, updated_at')
                 .eq('id', 'shared')
                 .maybeSingle();
+            const { data, error } = await Promise.race([queryPromise, timeoutPromise]);
             if (error) throw error;
 
             if (data?.payload) {
@@ -62,7 +67,11 @@
         if (!client) return false;
         if (!snapshot) return false;
 
-        setStatus('Guardando cambios en la nube...');
+        if (JSON.stringify(snapshot).length > 4 * 1024 * 1024) {
+            setStatus('Guardando copia grande en la nube. Las imágenes podrían tardar más...', false);
+        } else {
+            setStatus('Guardando cambios en la nube...');
+        }
         try {
             const updatedAt = new Date().toISOString();
             const { error } = await client
