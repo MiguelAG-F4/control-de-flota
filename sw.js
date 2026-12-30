@@ -1,11 +1,11 @@
-const CACHE_NAME = 'salva-mar-v7';
+const CACHE_NAME = 'salva-mar-v8';
 const APP_ASSETS = [
     './',
     './index.html',
-    './styles.css?v=20261229-sync',
-    './script.js?v=20261229-sync',
-    './supabase-config.js?v=20261229',
-    './supabase-sync.js?v=20261229',
+    './styles.css?v=20261230-sync',
+    './script.js?v=20261230-sync',
+    './supabase-config.js?v=20261230',
+    './supabase-sync.js?v=20261230',
     './salva-mar-logo.jpg',
     './icon-192.jpg',
     './icon-512.jpg',
