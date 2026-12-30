@@ -1889,8 +1889,20 @@ routeForm.addEventListener('submit', async event => {
 function render() {
     const query = searchInput.value.trim().toLowerCase();
     const filtered = records.filter((r) =>
-        `${r.truck} ${r.driver} ${r.event} ${r.condition} ${r.destination || ''}`.toLowerCase().includes(query)
+        `${r.truck} ${r.driver} ${r.event} ${r.condition} ${r.entryCondition || ''} ${r.destination || ''}`.toLowerCase().includes(query)
     );
+    const latestByTruck = new Map();
+    records.forEach(record => {
+        const key = record.truckId != null
+            ? `id:${record.truckId}`
+            : `name:${(record.truck || '').toLocaleLowerCase()}`;
+        if (!key || key === 'name:') return;
+        const previous = latestByTruck.get(key);
+        const timestamp = Number(record.entryDate || record.date || 0);
+        if (!previous || timestamp >= Number(previous.entryDate || previous.date || 0)) {
+            latestByTruck.set(key, record);
+        }
+    });
 
     tableBody.replaceChildren();
 
@@ -1921,15 +1933,18 @@ function render() {
 
         const stateCell = document.createElement('td');
         const stateBadge = document.createElement('span');
-        const damaged = hasDamage(record.condition);
-        const inProgress = record.event === 'Salida' && !record.entryDate;
+        const truckKey = record.truckId != null
+            ? `id:${record.truckId}`
+            : `name:${(record.truck || '').toLocaleLowerCase()}`;
+        const latestRecord = latestByTruck.get(truckKey);
+        const isOnRoute = latestRecord?.event === 'Salida' && !latestRecord.entryDate;
 
-        stateBadge.className = `vehicle-state ${inProgress ? 'out' : damaged ? 'damage' : 'in'}`;
-        stateBadge.textContent = inProgress ? 'En curso' : damaged ? 'Reporta daños' : 'En predio';
+        stateBadge.className = `vehicle-state ${isOnRoute ? 'out' : 'in'}`;
+        stateBadge.textContent = isOnRoute ? 'En ruta' : 'En predio';
         stateCell.append(stateBadge);
 
         const dateCell = document.createElement('td');
-        dateCell.textContent = formatDate(record.date);
+        dateCell.textContent = formatDate(record.entryDate || record.date);
 
         row.append(truckCell, driverCell, eventCell, stateCell, dateCell);
         tableBody.appendChild(row);
@@ -1938,20 +1953,49 @@ function render() {
     const emptyState = document.getElementById('emptyState');
     emptyState.hidden = filtered.length > 0;
 
-    document.getElementById('statTotal').textContent = records.length;
-    document.getElementById('statOut').textContent = records.filter(r => r.event === 'Salida').length;
-    document.getElementById('statIn').textContent = records.filter(r => r.event === 'Entrada').length;
-    document.getElementById('statDamages').textContent =
-        damageRecords.filter(record => !record.sourceMovementId).length +
-        damageRecords.filter(record => record.sourceMovementId).length +
-        records.filter(record =>
-            !damageRecords.some(damage => damage.sourceMovementId === record.id) &&
-            (
-                hasDamage(record.condition) ||
-                hasDamage(record.entryCondition) ||
-                getDamageImagesForRecord(record).length > 0
-            )
-        ).length;
+    const latestByTruck = new Map();
+    records.forEach(record => {
+        const key = record.truckId != null
+            ? `id:${record.truckId}`
+            : `name:${(record.truck || '').toLocaleLowerCase()}`;
+        if (!key || key === 'name:') return;
+        const previous = latestByTruck.get(key);
+        const timestamp = Number(record.entryDate || record.date || 0);
+        if (!previous || timestamp >= Number(previous.entryDate || previous.date || 0)) {
+            latestByTruck.set(key, record);
+        }
+    });
+
+    const truckKeys = new Set([
+        ...trucks.map(truck => `id:${truck.id}`),
+        ...latestByTruck.keys()
+    ]);
+    const trucksOnRoute = [...latestByTruck.values()].filter(record =>
+        record.event === 'Salida' && !record.entryDate
+    ).length;
+    const trucksInYard = Math.max(0, truckKeys.size - trucksOnRoute);
+
+    document.getElementById('statTotal').textContent = truckKeys.size;
+    document.getElementById('statOut').textContent = trucksOnRoute;
+    document.getElementById('statIn').textContent = trucksInYard;
+
+    const damageKeys = new Set();
+    damageRecords.forEach(record => {
+        damageKeys.add(record.sourceMovementId
+            ? `movement:${record.sourceMovementId}`
+            : `manual:${record.id}`);
+    });
+    records.forEach(record => {
+        if (damageRecords.some(damage => damage.sourceMovementId === record.id)) return;
+        if (
+            hasDamage(record.condition) ||
+            hasDamage(record.entryCondition) ||
+            getDamageImagesForRecord(record).length > 0
+        ) {
+            damageKeys.add(`movement:${record.id}`);
+        }
+    });
+    document.getElementById('statDamages').textContent = damageKeys.size;
 
     renderDamageHistory();
 }
