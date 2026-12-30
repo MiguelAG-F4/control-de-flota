@@ -2396,73 +2396,97 @@ function openRecordDetail(record) {
 
     const entryForm = canCloseEntry
         ? `
-            <form id="entryForm">
-                <input type="hidden" name="recordId" value="${record.id}">
-                <div class="form-group">
-                    <label for="detailEntryDate">Fecha y hora de entrada</label>
-                    <input type="datetime-local" id="detailEntryDate" name="entryDate" required>
+            <section class="detail-section detail-entry-section">
+                <div class="detail-section-heading">
+                    <div>
+                        <span class="detail-section-kicker">Cierre del movimiento</span>
+                        <h4>Registrar entrada</h4>
+                    </div>
                 </div>
-
-                <div class="form-group">
-                    <label for="entryCondition">Novedades al ingresar</label>
-                    <textarea name="entryCondition" id="entryCondition" rows="3" placeholder="Ej.: Retorno sin novedades, revisión del motor..."></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label for="entryDamageImages">Imágenes de daños o incidentes (opcional)</label>
-                    <input class="file-input" type="file" id="entryDamageImages" name="entryDamageImages" accept="image/*" multiple>
-                    <small class="form-hint">Puedes adjuntar varias imágenes de hasta 8 MB cada una.</small>
-                    <div class="movement-images" id="entryDamageImagePreviews"></div>
-                    <p class="form-message" id="entryFormMessage" role="alert" hidden></p>
-                </div>
-
-                <div class="modal-actions">
-                    <button type="button" class="btn-secondary" id="cancelDetailBtn">Cerrar</button>
-                    <button type="submit" class="btn-primary">Guardar entrada</button>
-                </div>
-            </form>
+                <form id="entryForm" class="detail-entry-form">
+                    <input type="hidden" name="recordId" value="${record.id}">
+                    <div class="form-group">
+                        <label for="detailEntryDate">Fecha y hora de entrada</label>
+                        <input type="datetime-local" id="detailEntryDate" name="entryDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="entryCondition">Novedades al ingresar</label>
+                        <textarea name="entryCondition" id="entryCondition" rows="3" placeholder="Ej.: Retorno sin novedades, revisión del motor..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="entryDamageImages">Imágenes de daños o incidentes (opcional)</label>
+                        <input class="file-input" type="file" id="entryDamageImages" name="entryDamageImages" accept="image/*" multiple>
+                        <small class="form-hint">Puedes adjuntar varias imágenes de hasta 8 MB cada una.</small>
+                        <div class="movement-images" id="entryDamageImagePreviews"></div>
+                        <p class="form-message" id="entryFormMessage" role="alert" hidden></p>
+                    </div>
+                    <div class="modal-actions detail-entry-actions">
+                        <button type="submit" class="btn-primary">Guardar entrada</button>
+                    </div>
+                </form>
+            </section>
         `
         : `
-            <div class="detail-box">
-                <div class="detail-meta">
-                    <div><strong>Hora de entrada:</strong> ${record.entryDate ? formatDate(new Date(record.entryDate).getTime()) : 'Sin entrada registrada'}</div>
-                    <div><strong>Novedades:</strong> ${record.entryCondition || 'Sin información'}</div>
+            <section class="detail-section detail-entry-section">
+                <div class="detail-section-heading">
+                    <div>
+                        <span class="detail-section-kicker">Cierre del movimiento</span>
+                        <h4>Entrada registrada</h4>
+                    </div>
                 </div>
-                <div class="modal-actions">
-                    <button type="button" class="btn-secondary" id="cancelDetailBtn">Cerrar</button>
+                <div class="detail-entry-summary">
+                    <div><strong>Hora de entrada</strong><span>${record.entryDate ? formatDate(new Date(record.entryDate).getTime()) : 'Sin entrada registrada'}</span></div>
+                    <div><strong>Novedades</strong><span>${record.entryCondition || 'Sin información'}</span></div>
                 </div>
-            </div>
+            </section>
         `;
 
     recordDetailContent.innerHTML = `
-        <div class="detail-box">
+        <div class="detail-view">
             <div class="detail-header">
-                <h3>${record.truck}</h3>
-                <span class="event ${record.event === 'Salida' ? 'out' : 'in'}">${record.event}</span>
+                <div class="detail-header-main">
+                    <span class="detail-section-kicker">Movimiento registrado</span>
+                    <div class="detail-title-row">
+                        <h3 id="recordDetailTitle">${record.truck}</h3>
+                        <span class="event ${record.event === 'Salida' ? 'out' : 'in'}">${record.event}</span>
+                    </div>
+                </div>
+                <div class="detail-header-actions">
+                    <button type="button" class="btn-secondary detail-edit-btn" id="editRecordBtn">Editar movimiento</button>
+                    <button type="button" class="detail-close-icon" id="detailCloseBtn" aria-label="Cerrar detalle">✕</button>
+                </div>
             </div>
 
-            <div class="modal-actions">
-                <button type="button" class="btn-secondary" id="editRecordBtn">Editar movimiento</button>
-            </div>
-
-            <div class="detail-meta">
-                <div><strong>Chofer:</strong> ${record.driver}</div>
-                <div><strong>Destino:</strong> ${record.destination || 'Sin destino'}</div>
-                <div><strong>Hora de salida:</strong> ${formatDate(record.date)}</div>
-                <div><strong>Estado:</strong> ${record.condition || 'Sin novedades'}</div>
-            </div>
+            <section class="detail-section">
+                <div class="detail-section-heading">
+                    <div>
+                        <span class="detail-section-kicker">Información principal</span>
+                        <h4>Datos del recorrido</h4>
+                    </div>
+                </div>
+                <div class="detail-meta detail-meta--cards">
+                    <div><strong>Chofer</strong><span>${record.driver}</span></div>
+                    <div><strong>Destino</strong><span>${record.destination || 'Sin destino'}</span></div>
+                    <div><strong>Hora de salida</strong><span>${formatDate(record.date)}</span></div>
+                    <div><strong>Estado</strong><span>${record.condition || 'Sin novedades'}</span></div>
+                </div>
+            </section>
 
             ${entryForm}
 
-            <div class="detail-box">
-                <h4>Fotos del movimiento</h4>
+            <section class="detail-section detail-photos-section">
+                <div class="detail-section-heading">
+                    <div>
+                        <span class="detail-section-kicker">Evidencia adjunta</span>
+                        <h4>Fotos del movimiento</h4>
+                    </div>
+                </div>
                 ${imagesMarkup}
-            </div>
+            </section>
         </div>
     `;
 
-    const closeBtn = document.getElementById('cancelDetailBtn');
-    if (closeBtn) closeBtn.addEventListener('click', closeDetailDialog);
+    document.getElementById('detailCloseBtn').addEventListener('click', closeDetailDialog);
 
     document.getElementById('editRecordBtn').addEventListener('click', () => {
         form.reset();
