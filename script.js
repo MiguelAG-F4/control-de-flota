@@ -1953,19 +1953,6 @@ function render() {
     const emptyState = document.getElementById('emptyState');
     emptyState.hidden = filtered.length > 0;
 
-    const latestByTruck = new Map();
-    records.forEach(record => {
-        const key = record.truckId != null
-            ? `id:${record.truckId}`
-            : `name:${(record.truck || '').toLocaleLowerCase()}`;
-        if (!key || key === 'name:') return;
-        const previous = latestByTruck.get(key);
-        const timestamp = Number(record.entryDate || record.date || 0);
-        if (!previous || timestamp >= Number(previous.entryDate || previous.date || 0)) {
-            latestByTruck.set(key, record);
-        }
-    });
-
     const truckKeys = new Set([
         ...trucks.map(truck => `id:${truck.id}`),
         ...latestByTruck.keys()
