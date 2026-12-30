@@ -264,6 +264,7 @@ async function saveRouteToDB(route) {
             saved.push(route);
             localStorage.setItem('salvaMarRoutes', JSON.stringify(saved));
         }
+        queueSupabasePush();
         return;
     }
 
@@ -273,6 +274,7 @@ async function saveRouteToDB(route) {
         tx.objectStore(ROUTE_STORE_NAME).put(route);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -294,6 +296,7 @@ async function updateRouteInDB(oldName, newName) {
         );
         updated.push({ name: newName });
         localStorage.setItem('salvaMarRoutes', JSON.stringify(updated));
+        queueSupabasePush();
         return;
     }
 
@@ -305,6 +308,7 @@ async function updateRouteInDB(oldName, newName) {
         store.put({ name: newName });
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -324,6 +328,7 @@ async function deleteRouteFromDB(name) {
         localStorage.setItem('salvaMarRoutes', JSON.stringify(
             saved.filter(route => route.name.toLocaleLowerCase() !== name.toLocaleLowerCase())
         ));
+        queueSupabasePush();
         return;
     }
 
@@ -333,6 +338,7 @@ async function deleteRouteFromDB(name) {
         tx.objectStore(ROUTE_STORE_NAME).delete(name);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -350,6 +356,7 @@ async function saveRecordsToDB(list) {
     if (!('indexedDB' in window)) {
         try {
             localStorage.setItem('salvaMarRecords', JSON.stringify(list));
+            queueSupabasePush();
             return true;
         } catch {
             return false;
@@ -367,6 +374,7 @@ async function saveRecordsToDB(list) {
 
             tx.oncomplete = () => {
                 db.close();
+                queueSupabasePush();
                 resolve(true);
             };
             tx.onerror = () => {
@@ -445,6 +453,7 @@ async function saveDamageRecordToDB(damageRecord) {
         if (index >= 0) saved[index] = damageRecord;
         else saved.unshift(damageRecord);
         localStorage.setItem('salvaMarDamages', JSON.stringify(saved));
+        queueSupabasePush();
         return;
     }
 
@@ -454,6 +463,7 @@ async function saveDamageRecordToDB(damageRecord) {
         tx.objectStore(DAMAGE_STORE_NAME).put(damageRecord);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -465,6 +475,85 @@ async function saveDamageRecordToDB(damageRecord) {
             reject(tx.error || new Error('No se pudo guardar el incidente.'));
         };
     });
+}
+
+async function deleteDamageRecordFromDB(id) {
+    if (!('indexedDB' in window)) {
+        const saved = JSON.parse(localStorage.getItem('salvaMarDamages') || '[]');
+        localStorage.setItem('salvaMarDamages', JSON.stringify(
+            saved.filter(item => item.id !== id)
+        ));
+        queueSupabasePush();
+        return;
+    }
+
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(DAMAGE_STORE_NAME, 'readwrite');
+        tx.objectStore(DAMAGE_STORE_NAME).delete(id);
+        tx.oncomplete = () => {
+            db.close();
+            queueSupabasePush();
+            resolve();
+        };
+        tx.onerror = () => {
+            db.close();
+            reject(tx.error);
+        };
+        tx.onabort = () => {
+            db.close();
+            reject(tx.error || new Error('No se pudo eliminar el incidente.'));
+        };
+    });
+}
+
+async function syncDamageFromMovement(record) {
+    const description = [record.condition, record.entryCondition]
+        .filter((value, index, values) => value && value.trim() && values.indexOf(value) === index)
+        .join(' · ');
+    const images = getDamageImagesForRecord(record);
+    const existing = damageRecords.find(item => item.sourceMovementId === record.id);
+    const hasIncident = hasDamage(description) || images.length > 0;
+
+    if (!hasIncident) {
+        if (existing) {
+            await deleteDamageRecordFromDB(existing.id);
+            damageRecords = damageRecords.filter(item => item.id !== existing.id);
+        }
+        return;
+    }
+
+    let id = existing?.id;
+    if (!id) {
+        id = Date.now();
+        while (damageRecords.some(item => item.id === id)) id += 1;
+    }
+
+    const damageRecord = {
+        ...(existing || {}),
+        id,
+        truckId: record.truckId,
+        truck: record.truck,
+        date: record.entryDate || record.date,
+        location: record.destination || '',
+        zone: existing?.zone || 'Zona no especificada',
+        responsible: 'Responsable no registrado',
+        status: existing?.status || 'pending',
+        responsibleType: record.driverId ? 'driver' : '',
+        responsibleName: record.driver || '',
+        responsibleDriverId: record.driverId || null,
+        responsiblePersonId: null,
+        description: description || 'Incidente con imágenes adjuntas.',
+        images,
+        updates: existing?.updates || [],
+        sourceMovementId: record.id,
+        updatedAt: Date.now()
+    };
+
+    await saveDamageRecordToDB(damageRecord);
+    damageRecords = damageRecords.some(item => item.id === id)
+        ? damageRecords.map(item => item.id === id ? damageRecord : item)
+        : [damageRecord, ...damageRecords];
 }
 
 async function loadDriversFromDB() {
@@ -500,6 +589,7 @@ async function saveDriverToDB(driver) {
         if (index >= 0) saved[index] = driver;
         else saved.push(driver);
         localStorage.setItem('salvaMarDrivers', JSON.stringify(saved));
+        queueSupabasePush();
         return;
     }
 
@@ -509,6 +599,7 @@ async function saveDriverToDB(driver) {
         tx.objectStore(DRIVER_STORE_NAME).put(driver);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -553,6 +644,7 @@ async function saveResponsiblePersonToDB(person) {
         if (index >= 0) saved[index] = person;
         else saved.push(person);
         localStorage.setItem('salvaMarResponsibles', JSON.stringify(saved));
+        queueSupabasePush();
         return;
     }
 
@@ -562,6 +654,7 @@ async function saveResponsiblePersonToDB(person) {
         tx.objectStore(PERSONNEL_STORE_NAME).put(person);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -581,6 +674,7 @@ async function deleteResponsiblePersonFromDB(id) {
         localStorage.setItem('salvaMarResponsibles', JSON.stringify(
             saved.filter(item => item.id !== id)
         ));
+        queueSupabasePush();
         return;
     }
 
@@ -590,6 +684,7 @@ async function deleteResponsiblePersonFromDB(id) {
         tx.objectStore(PERSONNEL_STORE_NAME).delete(id);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -634,6 +729,7 @@ async function saveTruckToDB(truck) {
         if (index >= 0) saved[index] = truck;
         else saved.push(truck);
         localStorage.setItem('salvaMarTrucks', JSON.stringify(saved));
+        queueSupabasePush();
         return;
     }
 
@@ -643,6 +739,7 @@ async function saveTruckToDB(truck) {
         tx.objectStore(TRUCK_STORE_NAME).put(truck);
         tx.oncomplete = () => {
             db.close();
+            queueSupabasePush();
             resolve();
         };
         tx.onerror = () => {
@@ -1036,7 +1133,7 @@ function renderDamageHistory() {
     const query = damageHistorySearch.value.trim().toLocaleLowerCase();
     const truckFilter = damageTruckFilter.value;
     const manualIncidents = damageRecords.map(incident => ({
-        id: incident.id,
+        id: incident.sourceMovementId || incident.id,
         truckId: incident.truckId,
         truck: incident.truck,
         date: incident.date,
@@ -1047,7 +1144,7 @@ function renderDamageHistory() {
         updates: incident.updates || [],
         meta: incident.location ? `Lugar: ${incident.location}` : 'Registro manual',
         images: incident.images || [],
-        type: 'manual'
+        type: incident.sourceMovementId ? 'movement' : 'manual'
     }));
     const movementIncidents = records
         .map(record => {
@@ -1056,6 +1153,7 @@ function renderDamageHistory() {
                 .join(' · ');
             const images = getDamageImagesForRecord(record);
             if (!hasDamage(record.condition) && !hasDamage(record.entryCondition) && !images.length) return null;
+            if (damageRecords.some(item => item.sourceMovementId === record.id)) return null;
             return {
                 id: record.id,
                 truckId: record.truckId,
@@ -1843,11 +1941,17 @@ function render() {
     document.getElementById('statTotal').textContent = records.length;
     document.getElementById('statOut').textContent = records.filter(r => r.event === 'Salida').length;
     document.getElementById('statIn').textContent = records.filter(r => r.event === 'Entrada').length;
-    document.getElementById('statDamages').textContent = damageRecords.length + records.filter(record =>
-        hasDamage(record.condition) ||
-        hasDamage(record.entryCondition) ||
-        getDamageImagesForRecord(record).length > 0
-    ).length;
+    document.getElementById('statDamages').textContent =
+        damageRecords.filter(record => !record.sourceMovementId).length +
+        damageRecords.filter(record => record.sourceMovementId).length +
+        records.filter(record =>
+            !damageRecords.some(damage => damage.sourceMovementId === record.id) &&
+            (
+                hasDamage(record.condition) ||
+                hasDamage(record.entryCondition) ||
+                getDamageImagesForRecord(record).length > 0
+            )
+        ).length;
 
     renderDamageHistory();
 }
@@ -2465,6 +2569,7 @@ function openRecordDetail(record) {
                 }
 
                 records = updatedRecords;
+                await syncDamageFromMovement(updatedRecord);
                 render();
                 renderWeekMovements();
                 closeDetailDialog();
@@ -2603,14 +2708,16 @@ form.addEventListener('submit', async (event) => {
         return;
     }
 
+    let savedMovement = recordToEdit;
     if (recordToEdit) {
         Object.assign(recordToEdit, recordData);
     } else {
-        records.unshift({
+        savedMovement = {
             id: Date.now(),
             ...recordData,
             entryCondition: ''
-        });
+        };
+        records.unshift(savedMovement);
     }
 
     const saved = await saveRecordsToDB(records);
@@ -2618,6 +2725,8 @@ form.addEventListener('submit', async (event) => {
         alert('No se pudo guardar el movimiento. Verifica el espacio disponible e inténtalo de nuevo.');
         return;
     }
+
+    await syncDamageFromMovement(savedMovement);
 
     if (selectedDestination === '__other__') {
         const routeName = customDestination;
@@ -2657,6 +2766,7 @@ function loadWeeklyReports() {
 
 function saveWeeklyReports() {
     localStorage.setItem(WEEKLY_REPORT_KEY, JSON.stringify(weeklyReports));
+    queueSupabasePush();
 }
 
 function showDataStatus(message, isError = false) {
@@ -2664,6 +2774,14 @@ function showDataStatus(message, isError = false) {
     dataStatus.hidden = !message;
     dataStatus.classList.toggle('is-error', isError);
 }
+
+function queueSupabasePush() {
+    if (window.SalvaMarSupabaseSync) {
+        window.SalvaMarSupabaseSync.queuePush(() => exportAppData());
+    }
+}
+
+window.exportAppData = exportAppData;
 
 function validateImportedData(data) {
     const requiredArrays = ['records', 'drivers', 'trucks', 'damages', 'routes', 'weeklyReports'];
@@ -2828,13 +2946,20 @@ importDataInput.addEventListener('change', async () => {
         routes = data.routes;
         responsiblePersons = data.responsiblePersons;
         weeklyReports = data.weeklyReports;
-        saveWeeklyReports();
+        localStorage.setItem(WEEKLY_REPORT_KEY, JSON.stringify(weeklyReports));
 
         syncReportTruckOptions();
         syncDamageTruckOptions();
         syncDamageResponsibleFields();
         syncDestinationOptions();
         syncMovementOptions();
+        for (const record of records) {
+            try {
+                await syncDamageFromMovement(record);
+            } catch (error) {
+                console.error('No se pudo sincronizar el movimiento restaurado con daños e incidencias:', error);
+            }
+        }
         render();
         renderDrivers();
         renderTrucks();
@@ -2852,6 +2977,49 @@ importDataInput.addEventListener('change', async () => {
     } finally {
         importDataBtn.disabled = false;
         importDataInput.value = '';
+    }
+});
+
+const syncNowBtn = document.getElementById('syncNowBtn');
+syncNowBtn?.addEventListener('click', async () => {
+    syncNowBtn.disabled = true;
+    try {
+        await window.SalvaMarSupabaseSync?.syncNow();
+    } finally {
+        syncNowBtn.disabled = false;
+    }
+});
+
+window.addEventListener('salva-mar:remote-data', async event => {
+    const data = event.detail;
+    if (!data) return;
+    try {
+        validateImportedData(data);
+        await replaceAppData(data);
+        records = data.records;
+        drivers = data.drivers;
+        trucks = data.trucks;
+        damageRecords = data.damages;
+        routes = data.routes;
+        responsiblePersons = data.responsiblePersons;
+        weeklyReports = data.weeklyReports;
+        localStorage.setItem(WEEKLY_REPORT_KEY, JSON.stringify(weeklyReports));
+
+        syncReportTruckOptions();
+        syncDamageTruckOptions();
+        syncDamageResponsibleFields();
+        syncDestinationOptions();
+        syncMovementOptions();
+        render();
+        renderDrivers();
+        renderTrucks();
+        renderRoutes();
+        renderResponsiblePersons();
+        renderWeeklyReports();
+        renderWeekMovements();
+        renderGeneratedReport();
+    } catch (error) {
+        console.error('No se pudo aplicar datos remotos:', error);
     }
 });
 
@@ -3452,6 +3620,39 @@ async function init() {
     } catch (error) {
         console.error('No se pudieron cargar las personas responsables:', error);
         responsiblePersons = [];
+    }
+
+    for (const record of records) {
+        try {
+            await syncDamageFromMovement(record);
+        } catch (error) {
+            console.error('No se pudo sincronizar el movimiento con daños e incidencias:', error);
+        }
+    }
+
+    if (window.SalvaMarSupabaseSync) {
+        try {
+            const localSnapshot = await exportAppData();
+            const remoteData = await window.SalvaMarSupabaseSync.init(localSnapshot);
+            if (remoteData) {
+                try {
+                    validateImportedData(remoteData);
+                    await replaceAppData(remoteData);
+                    records = remoteData.records;
+                    drivers = remoteData.drivers;
+                    trucks = remoteData.trucks;
+                    damageRecords = remoteData.damages;
+                    routes = remoteData.routes;
+                    responsiblePersons = remoteData.responsiblePersons;
+                    weeklyReports = remoteData.weeklyReports;
+                    localStorage.setItem(WEEKLY_REPORT_KEY, JSON.stringify(weeklyReports));
+                } catch (error) {
+                    console.error('No se pudo aplicar la instantánea remota:', error);
+                }
+            }
+        } catch (error) {
+            console.error('No se pudo iniciar la sincronización:', error);
+        }
     }
 
     try {
